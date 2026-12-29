@@ -3,8 +3,9 @@
 Everything is on Hugging Face: <https://huggingface.co/datasets/QCRI/MMCQA-SemEval27>.
 Nothing is duplicated in this repository.
 
-The tracks below are the ones released so far, all in the MENA region; more languages and
-regions follow in the same layout.
+The default region is `mena`. For a country track, use the region and language from
+the [dataset config](https://huggingface.co/datasets/QCRI/MMCQA-SemEval27).
+For example, `qa_china_zh` uses `--region china --tracks zh --task qa`.
 
 ## download_data.py
 
@@ -17,9 +18,13 @@ python download_data.py --tracks en --splits dev --root ~/mmcqa              # o
 python download_data.py --tracks en msa arz --splits dev devtest --root ~/mmcqa
 python download_data.py --task qa --tracks ajp --splits train --root ~/mmcqa  # no audio
 python download_data.py --tracks en --splits train --root ~/mmcqa --no-media  # rows only
+python download_data.py --region china --tracks zh --splits dev --root ~/mmcqa
+python download_data.py --region india --tracks hi te --splits dev --root ~/mmcqa
 ```
 
 It ends by checking that every image and clip a row points at is on disk.
+The China command writes `rows/qa_china_dev_zh.parquet` and `rows/sqa_china_dev_zh.parquet`.
+Use `--region china --track zh` with the baseline for the same data.
 
 ## Rows
 
@@ -34,13 +39,13 @@ sqa = load_dataset("QCRI/MMCQA-SemEval27", "sqa_mena_arz", split="devtest") # Ta
 
 | field | Task 1 (`sqa_*`) | Task 2 (`qa_*`) | meaning |
 |---|---|---|---|
-| `id` | ✓ | ✓ | sha256 of the image; the same item carries the same id in every track |
+| `id` | ✓ | ✓ | the same item carries the same id in the spoken and written tasks |
 | `image` | ✓ | ✓ | relative path, `images/<id>.jpg` |
 | `audio` | ✓ | — | relative path, `audio/<lang>/<id>.wav`, 24 kHz mono |
 | `question` | — | ✓ | the question as text |
 | `answer` | train, dev | train, dev | the reference answer |
 
-| split | items per track | has `answer` |
+| split | items per MENA track | has `answer` |
 |---|---|---|
 | train | 10,000 | yes |
 | dev | 1,000 | yes |
@@ -66,11 +71,13 @@ for name in ["images_mena_devtest.zip", "audio_mena_arz_devtest.zip"]:
 
 ```text
 archives/images_mena_{train,dev,devtest}.zip           -> images/<id>.jpg
-archives/audio_mena_<lang>_{train,dev,devtest}.zip     -> audio/<lang>/<id>.wav
+archives/images_<country>_<lang>_<split>.zip           -> images/<id>.jpg
+archives/audio_<region>_<lang>_<split>.zip             -> audio/<lang>/<id>.wav
 ```
 
-The image archive is shared by all four tracks, so it is downloaded once. An audio archive is
-about 2 GB for train and a tenth of that for dev or devtest.
+The four MENA tracks share one image archive per split. Country tracks use a separate
+image archive per language. An audio archive is about 2–4 GB for train and a tenth of
+that for dev or devtest.
 
 Joining the rows to the files is then a path join:
 
