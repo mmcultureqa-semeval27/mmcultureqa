@@ -26,17 +26,21 @@ dropped runtime costs you one item, and re-running continues where it stopped.
 
 ## Run it locally
 
+Run these commands from `baselines/` in a GPU environment with PyTorch and torchvision
+installed for your CUDA version.
+
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 
 # get the data first (see ../data)
-python ../data/download_data.py --tracks en --splits dev --root ~/mmcqa
+python ../data/download_data.py --task qa --tracks en --splits dev --root ~/mmcqa
 
 # Task 2, English, on dev (which has answers, so you can score yourself)
 python baseline_qwen_omni.py --task qa --track en --split dev \
-    --media-root ~/mmcqa --limit 50
+    --media-root ~/mmcqa
 
 # Task 1, Egyptian Arabic, on devtest
+python ../data/download_data.py --task sqa --tracks arz --splits devtest --root ~/mmcqa
 python baseline_qwen_omni.py --task sqa --track arz --split devtest \
     --media-root ~/mmcqa --zip        # -> prediction_sqa_arz.jsonl(.zip)
 ```
@@ -63,10 +67,16 @@ disabled, so nothing is spent on speech output.
 
 ## After the run
 
+Check and score the full English dev run. If you used `--limit` for a smoke test, rerun
+without it first. Both tools expect predictions for every item in the split.
+
 ```bash
 python ../format_checker/check_format.py --pred prediction_qa_en.jsonl --lang en \
-    --ids ~/mmcqa/rows/qa_mena_devtest_en.parquet
+    --ids ~/mmcqa/rows/qa_mena_dev_en.parquet
 
-python ../scorer/score.py --gold ~/mmcqa/rows/qa_mena_dev_en.parquet \
+# Keep the scorer's pinned dependencies separate from the GPU baseline.
+python -m venv ~/mmcqa/score-env
+~/mmcqa/score-env/bin/python -m pip install -r ../requirements.txt
+~/mmcqa/score-env/bin/python ../scorer/score.py --gold ~/mmcqa/rows/qa_mena_dev_en.parquet \
     --pred prediction_qa_en.jsonl
 ```
