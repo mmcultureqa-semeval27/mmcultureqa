@@ -83,7 +83,6 @@ def build_model(model_id: str, quantize: bool, max_pixels: int):
     return model, processor
 
 
-@torch.no_grad()
 def answer(model, processor, image: Path, audio: Path | None, question: str | None,
            track: str, max_new_tokens: int) -> str:
     import torch
@@ -103,7 +102,8 @@ def answer(model, processor, image: Path, audio: Path | None, question: str | No
     inputs = processor(text=text, audio=audios, images=images, videos=videos,
                        return_tensors="pt", padding=True, use_audio_in_video=False)
     inputs = inputs.to(model.device).to(model.dtype)
-    generated = model.generate(**inputs, do_sample=False, max_new_tokens=max_new_tokens)
+    with torch.no_grad():
+        generated = model.generate(**inputs, do_sample=False, max_new_tokens=max_new_tokens)
     out = processor.batch_decode(generated[:, inputs["input_ids"].shape[1]:],
                                  skip_special_tokens=True, clean_up_tokenization_spaces=False)
     del inputs, generated

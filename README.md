@@ -59,22 +59,35 @@ per track.
 
 ## Quick start
 
+Run these commands from the repository root in a GPU environment with PyTorch and
+torchvision installed for your CUDA version.
+
 ```bash
-pip install -r requirements.txt
+python -m pip install -r baselines/requirements.txt
 
 # 1. get the data: rows, media, unpacked and checked
 python data/download_data.py --tracks en --splits dev --root ~/mmcqa
 
 # 2. answer: --task qa for Task 2 (written), --task sqa for Task 1 (spoken)
-python baselines/baseline_qwen_omni.py --task qa --track en --split devtest --media-root ~/mmcqa
+python baselines/baseline_qwen_omni.py --task qa --track en --split dev --media-root ~/mmcqa
 
-# 3. check the format before you submit
+# 3. check the format and ids against the same split
 python format_checker/check_format.py --pred prediction_qa_en.jsonl --lang en \
-    --ids ~/mmcqa/rows/qa_mena_devtest_en.parquet
-
-# 4. score yourself on a labelled split
-python scorer/score.py --gold ~/mmcqa/rows/qa_mena_dev_en.parquet --pred prediction_qa_en.jsonl
+    --ids ~/mmcqa/rows/qa_mena_dev_en.parquet
 ```
+
+Score the labelled dev split in a separate environment because the scorer pins PyTorch
+and includes the CPU wheel index.
+
+```bash
+python -m venv ~/mmcqa/score-env
+~/mmcqa/score-env/bin/python -m pip install -r requirements.txt
+~/mmcqa/score-env/bin/python scorer/score.py --gold ~/mmcqa/rows/qa_mena_dev_en.parquet \
+    --pred prediction_qa_en.jsonl
+```
+
+For a leaderboard submission, repeat steps 1–3 with `devtest` in place of `dev`.
+Only the labelled splits can be scored locally.
 
 ## Submission format
 
