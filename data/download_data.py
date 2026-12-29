@@ -19,6 +19,9 @@ Usage
     # Task 2 only: the written question, so no audio is fetched
     python download_data.py --task qa --tracks en --splits dev --root ~/mmcqa
 
+    # country track: use the region and language from qa_china_zh
+    python download_data.py --region china --tracks zh --splits dev --root ~/mmcqa
+
 Afterwards ``<root>`` holds
 
     rows/qa_mena_dev_en.parquet          the rows, as released
@@ -39,8 +42,22 @@ import zipfile
 from pathlib import Path
 
 REPO = "QCRI/MMCQA-SemEval27"
-REGION = "mena"
-TRACKS = ["en", "msa", "arz", "ajp"]        # more regions and languages are coming
+TRACKS = {
+    "mena": ["en", "msa", "arz", "ajp"],
+    "bangladesh": ["bn"],
+    "brazil": ["pt"],
+    "china": ["zh"],
+    "ethiopia": ["am", "om", "ti"],
+    "india": ["as", "gu", "hi", "mr", "te"],
+    "italy": ["it"],
+    "nepal": ["ne"],
+    "nigeria": ["ha"],
+    "pakistan": ["ur"],
+    "spain": ["es"],
+    "sri_lanka": ["si"],
+    "tanzania": ["sw"],
+    "turkey": ["tr"],
+}
 SPLITS = ["train", "dev", "devtest"]
 
 
@@ -66,12 +83,19 @@ def main() -> None:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--task", default="both", choices=["qa", "sqa", "both"],
                         help="qa = Task 2 (written), sqa = Task 1 (spoken), both (default)")
-    parser.add_argument("--tracks", nargs="+", default=["en"], choices=TRACKS)
+    parser.add_argument("--region", default="mena", choices=TRACKS,
+                        help="Region from the dataset config (default: mena)")
+    parser.add_argument("--tracks", nargs="+", default=["en"],
+                        help="Language codes in this region (default: en)")
     parser.add_argument("--splits", nargs="+", default=["dev"], choices=SPLITS)
     parser.add_argument("--root", type=Path, default=Path("mmcqa"),
                         help="Where the media is unpacked and the rows are copied")
     parser.add_argument("--no-media", action="store_true", help="Rows only")
     args = parser.parse_args()
+    for track in args.tracks:
+        if track not in TRACKS[args.region]:
+            parser.error(f"unknown track {track!r} for {args.region}; "
+                         f"choose from {', '.join(TRACKS[args.region])}")
     tasks = ["qa", "sqa"] if args.task == "both" else [args.task]
     args.root.mkdir(parents=True, exist_ok=True)
     (args.root / "rows").mkdir(exist_ok=True)
@@ -81,8 +105,8 @@ def main() -> None:
     for task in tasks:
         for split in args.splits:
             for track in args.tracks:
-                name = f"{task}/{REGION}/{split}_{track}.parquet"
-                local = args.root / "rows" / f"{task}_{REGION}_{split}_{track}.parquet"
+                name = f"{task}/{args.region}/{split}_{track}.parquet"
+                local = args.root / "rows" / f"{task}_{args.region}_{split}_{track}.parquet"
                 if not local.exists():
                     local.write_bytes(fetch(name, args.root).read_bytes())
                 import pyarrow.parquet as pq
@@ -92,12 +116,15 @@ def main() -> None:
 
     if not args.no_media:
         print("\nmedia")
+        # Only MENA shares one image archive across all languages.
+        tracks = [f"{args.region}_{track}" for track in args.tracks]
+        image_tracks = ["mena"] if args.region == "mena" else tracks
         for split in args.splits:
-            unzip(fetch(f"archives/images_{REGION}_{split}.zip", args.root), args.root)
+            for name in image_tracks:
+                unzip(fetch(f"archives/images_{name}_{split}.zip", args.root), args.root)
             if "sqa" in tasks:
-                for track in args.tracks:
-                    unzip(fetch(f"archives/audio_{REGION}_{track}_{split}.zip", args.root),
-                          args.root)
+                for name in tracks:
+                    unzip(fetch(f"archives/audio_{name}_{split}.zip", args.root), args.root)
 
         print("\ncheck")
         for local, rows in rows_by_file.items():
